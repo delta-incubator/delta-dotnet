@@ -103,6 +103,7 @@ pub extern "C" fn map_free(_runtime: *mut Runtime, map: *const Map) {
 
 #[no_mangle]
 pub extern "C" fn dynamic_array_free(runtime: *mut Runtime, array: *const DynamicArray) {
+    let _ = runtime;
     // Bail if freeing is disabled
     unsafe {
         if array.is_null() || (*array).disable_free {
@@ -110,18 +111,10 @@ pub extern "C" fn dynamic_array_free(runtime: *mut Runtime, array: *const Dynami
         }
     }
 
-    let mut_array: *mut DynamicArray = array as *mut DynamicArray;
-
-    let mut array = unsafe { Box::from_raw(mut_array) };
-
-    // Return vec back to core before dropping bytes
-    let vec = unsafe { Vec::from_raw_parts(array.data as *mut ByteArray, array.size, array.cap) };
-    // Set to null so the byte dropper doesn't try to free it
-    array.data = std::ptr::null_mut();
-
-    for i in vec.iter() {
-        byte_array_free(runtime, i);
-    }
+    let array = unsafe { Box::from_raw(array as *mut DynamicArray) };
+    // The elements share one allocation, so they must not go through byte_array_free.
+    // Dropping the Vec drops each ByteArray, which frees its bytes.
+    drop(unsafe { Vec::from_raw_parts(array.data as *mut ByteArray, array.size, array.cap) });
 }
 
 static HANDLERS: Once = Once::new();

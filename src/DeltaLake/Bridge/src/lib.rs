@@ -231,14 +231,13 @@ pub struct DynamicArray {
 
 impl DynamicArray {
     pub(crate) fn from_vec_string(input: Vec<String>) -> Self {
-        let data: Vec<ByteArray> = input
-            .into_iter()
-            .map(|path| ByteArray::from_utf8(path.to_string()))
-            .collect();
+        // Ownership passes to the caller, who must call dynamic_array_free.
+        let data: Box<[ByteArray]> = input.into_iter().map(ByteArray::from_utf8).collect();
+        let size = data.len();
         DynamicArray {
-            data: data.as_ptr(),
-            size: data.len(),
-            cap: data.capacity(),
+            data: Box::into_raw(data) as *const ByteArray,
+            size,
+            cap: size,
             disable_free: false,
         }
     }

@@ -713,8 +713,10 @@ namespace DeltaLake.Bridge
                         _runtime.Ptr,
                         _ptr,
                         scope.Pointer(interopOptions),
-                        scope.FunctionPointer<Interop.GenericErrorCallback>((_success, fail) =>
+                        scope.FunctionPointer<Interop.GenericErrorCallback>((success, fail) =>
                         {
+                            // The deleted file paths are not exposed, but the array must still be freed.
+                            Interop.Methods.dynamic_array_free(_runtime.Ptr, (DynamicArray*)success);
                             if (cancellationToken.IsCancellationRequested)
                             {
                                 tsc.TrySetCanceled(cancellationToken);
@@ -775,21 +777,21 @@ namespace DeltaLake.Bridge
             TaskCompletionSource<string[]> taskCompletionSource,
             System.Threading.CancellationToken cancellationToken)
         {
-            if (cancellationToken.IsCancellationRequested)
-            {
-                taskCompletionSource.TrySetCanceled(cancellationToken);
-                return;
-            }
-
-            if (fail != null)
-            {
-                taskCompletionSource.TrySetException(
-                    DeltaRuntimeException.FromDeltaTableError(_runtime.Ptr, fail));
-                return;
-            }
-
             try
             {
+                if (cancellationToken.IsCancellationRequested)
+                {
+                    taskCompletionSource.TrySetCanceled(cancellationToken);
+                    return;
+                }
+
+                if (fail != null)
+                {
+                    taskCompletionSource.TrySetException(
+                        DeltaRuntimeException.FromDeltaTableError(_runtime.Ptr, fail));
+                    return;
+                }
+
                 if (success == null)
                 {
                     taskCompletionSource.TrySetResult(System.Array.Empty<string>());
