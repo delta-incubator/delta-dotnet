@@ -94,9 +94,9 @@ impl KeyValuePair {
 impl Drop for KeyValuePair {
     fn drop(&mut self) {
         unsafe {
-            let _ = String::from_raw_parts(self.key, self.key_length, self.key_length);
+            let _ = String::from_raw_parts(self.key, self.key_length, self.key_capacity);
             if !self.value.is_null() {
-                let _ = String::from_raw_parts(self.value, self.value_length, self.value_length);
+                let _ = String::from_raw_parts(self.value, self.value_length, self.value_capacity);
             }
         }
     }
