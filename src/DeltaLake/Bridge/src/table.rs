@@ -126,65 +126,61 @@ pub struct TableMetadata {
 
 impl Drop for TableMetadata {
     fn drop(&mut self) {
-        match self.release {
-            None => (),
-            Some(release) => unsafe { release(self) },
-        };
+        unsafe {
+            drop(CString::from_raw(self.id as *mut c_char));
+            if !self.name.is_null() {
+                drop(CString::from_raw(self.name as *mut c_char));
+            }
+            if !self.description.is_null() {
+                drop(CString::from_raw(self.description as *mut c_char));
+            }
+
+            drop(CString::from_raw(self.format_provider as *mut c_char));
+            if !self.format_options.values.is_null() {
+                let format_options = Vec::from_raw_parts(
+                    self.format_options.values,
+                    self.format_options.length,
+                    self.format_options.capacity,
+                );
+
+                for fo in format_options.into_iter() {
+                    let _ = Box::from_raw(fo);
+                }
+            }
+
+            drop(CString::from_raw(self.schema_string as *mut c_char));
+
+            if !self.partition_columns.is_null() {
+                let partition_columns = Vec::from_raw_parts(
+                    self.partition_columns,
+                    self.partition_columns_count,
+                    self.partition_columns_count,
+                );
+
+                for partition in partition_columns.iter() {
+                    drop(CString::from_raw(*partition));
+                }
+            }
+
+            if !self.configuration.values.is_null() {
+                let configuration = Vec::from_raw_parts(
+                    self.configuration.values,
+                    self.configuration.length,
+                    self.configuration.capacity,
+                );
+                for opt in configuration.into_iter() {
+                    let _ = Box::from_raw(opt);
+                }
+            }
+        }
     }
 }
 
+/// Frees a `TableMetadata` returned by `table_metadata`, including the struct itself.
 unsafe extern "C" fn release_metadata(metadata: *mut TableMetadata) {
-    if metadata.is_null() {
-        return;
+    if !metadata.is_null() {
+        drop(Box::from_raw(metadata));
     }
-    let metadata = &mut *metadata;
-
-    // take ownership back to release it.
-    drop(CString::from_raw(metadata.id as *mut c_char));
-    if !metadata.name.is_null() {
-        drop(CString::from_raw(metadata.name as *mut c_char));
-    }
-    if !metadata.description.is_null() {
-        drop(CString::from_raw(metadata.description as *mut c_char));
-    }
-
-    drop(CString::from_raw(metadata.format_provider as *mut c_char));
-    if !metadata.format_options.values.is_null() {
-        let format_options = Vec::from_raw_parts(
-            metadata.format_options.values,
-            metadata.format_options.length,
-            metadata.format_options.capacity,
-        );
-
-        for fo in format_options.into_iter() {
-            let _ = Box::from_raw(fo);
-        }
-    }
-
-    if !metadata.partition_columns.is_null() {
-        let partition_columns = Vec::from_raw_parts(
-            metadata.partition_columns,
-            metadata.partition_columns_count,
-            metadata.partition_columns_count,
-        );
-
-        for partition in partition_columns.iter() {
-            drop(CString::from_raw(*partition));
-        }
-    }
-
-    if !metadata.configuration.values.is_null() {
-        let configuration = Vec::from_raw_parts(
-            metadata.configuration.values,
-            metadata.configuration.length,
-            metadata.configuration.capacity,
-        );
-        for opt in configuration.into_iter() {
-            let _ = Box::from_raw(opt);
-        }
-    }
-
-    metadata.release = None;
 }
 
 #[repr(C)]
