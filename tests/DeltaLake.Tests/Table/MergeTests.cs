@@ -218,6 +218,31 @@ public class MergeTests
           });
     }
 
+    [Fact]
+    public async Task Merge_When_Not_Matched_By_Source_Update_Test()
+    {
+        const string query = @"MERGE INTO mytable USING newdata
+                              ON mytable.test = newdata.test
+                              WHEN NOT MATCHED BY SOURCE THEN
+                                UPDATE SET second = 'orphan', third = -1";
+        await BaseMergeTest(query, batches =>
+          {
+              var rows = batches
+                  .SelectMany(batch => Enumerable.Range(0, batch.Length).Select(i => (
+                      test: ((Int32Array)batch.Column(0)).GetValue(i),
+                      second: ((StringViewArray)batch.Column(1)).GetString(i),
+                      third: ((Int64Array)batch.Column(2)).GetValue(i))))
+                  .OrderBy(r => r.test)
+                  .ToArray();
+              Assert.Equal(
+                  [
+                      (0, "orphan", -1L), (1, "orphan", -1L), (2, "orphan", -1L), (3, "orphan", -1L), (4, "orphan", -1L),
+                      (5, "5", 5L), (6, "6", 6L), (7, "7", 7L), (8, "8", 8L), (9, "9", 9L),
+                  ],
+                  rows.Select(r => (r.test!.Value, r.second, r.third!.Value)).ToArray());
+          });
+    }
+
     private async Task BaseMergeTest(string query, Action<IReadOnlyList<RecordBatch>> assertions)
     {
         var pair = await TableHelpers.SetupTable($"memory:///{Guid.NewGuid():N}", 10);

@@ -828,7 +828,7 @@ pub extern "C" fn table_merge(
                         crate::sql::MergeClause::NotMatchedBySourceUpdate {
                             predicate,
                             assignments,
-                        } => mb.when_matched_update(|mut update| {
+                        } => mb.when_not_matched_by_source_update(|mut update| {
                             make_update!(update, predicate, assignments)
                         }),
                         crate::sql::MergeClause::NotMatchedBySourceDelete(predicate) => mb
